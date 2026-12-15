@@ -77,13 +77,6 @@ def run_full_demo(use_llm: bool = False) -> None:
         print(f"  Read Query  : ok={ok_res['ok']} rows={ok_res.get('rows')}")
         print(f"  Write Guard : ok={blocked_res['ok']} error={blocked_res.get('error')}")
 
-        print("\n[Task 6] Event Correlation Engine")
-        events = load_events(siem_db)
-        correlated_alerts = correlate(events)
-        print(f"  Analysed {len(events)} events -> {len(correlated_alerts)} correlated kill-chain alert(s)")
-        for alert in correlated_alerts:
-            print(format_alert(alert, max_chain=4))
-
         # --- Task 5: Deception Honeypots ---
         print("\n[Task 5] Deception Honeypots")
         honeypot_db = tmp_path / "honeypot.db"
@@ -96,6 +89,14 @@ def run_full_demo(use_llm: bool = False) -> None:
         print(f"  Triggered 3 canary decoys -> {len(honeypot_alerts)} CRITICAL (100% confidence) alerts logged.")
         for ha in honeypot_alerts:
             print(f"    - [{ha['severity']} {ha['confidence']}%] {ha['resource']}: {ha['event_type']}")
+
+        # --- Task 6: Event Correlation Engine ---
+        print("\n[Task 6] Event Correlation Engine")
+        events = load_events(siem_db)
+        correlated_alerts = correlate(events)
+        print(f"  Analysed {len(events)} events -> {len(correlated_alerts)} correlated kill-chain alert(s)")
+        for alert in correlated_alerts:
+            print(format_alert(alert, max_chain=4))
 
     print("\n" + "=" * 72)
     print("  Pipeline completed successfully.")
