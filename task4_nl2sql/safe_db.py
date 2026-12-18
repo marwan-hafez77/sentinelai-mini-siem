@@ -20,6 +20,17 @@ ALLOWED_ACTIONS = frozenset(
 )
 
 ALLOWED_TABLES = frozenset({"events"})
+DISALLOWED_FUNCTIONS = frozenset(
+    {
+        "load_extension",
+        "fts3_tokenizer",
+        "randomblob",
+        "zeroblob",
+        "edit",
+        "readfile",
+        "writefile",
+    }
+)
 
 
 def read_only_authorizer(
@@ -29,10 +40,12 @@ def read_only_authorizer(
     db_name: str | None,
     trigger: str | None,
 ) -> int:
-    """Allow only read-only SELECT operations against approved tables."""
+    """Allow only read-only SELECT operations against approved tables and safe functions."""
     if action not in ALLOWED_ACTIONS:
         return sqlite3.SQLITE_DENY
     if action == sqlite3.SQLITE_READ and arg1 not in ALLOWED_TABLES:
+        return sqlite3.SQLITE_DENY
+    if action == sqlite3.SQLITE_FUNCTION and (arg2 or "").lower() in DISALLOWED_FUNCTIONS:
         return sqlite3.SQLITE_DENY
     return sqlite3.SQLITE_OK
 

@@ -3,6 +3,7 @@
 from .anomaly_detector import (
     FEATURE_NAMES,
     AnomalyDetector,
+    ScoredEvent,
     extract_features,
     generate_normal_events,
     shannon_entropy,
@@ -12,6 +13,7 @@ from .anomaly_detector import (
 __all__ = [
     "FEATURE_NAMES",
     "AnomalyDetector",
+    "ScoredEvent",
     "extract_features",
     "generate_normal_events",
     "shannon_entropy",

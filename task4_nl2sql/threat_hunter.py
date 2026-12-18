@@ -7,6 +7,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 from google import genai
 
@@ -24,7 +25,11 @@ Columns:
   src_ip TEXT,
   username TEXT,
   event_type TEXT (login / logout / file_access),
-  status TEXT (success / failed)"""
+  status TEXT (success / failed),
+  port INTEGER,
+  endpoint TEXT,
+  user_agent TEXT,
+  payload TEXT"""
 
 DEFAULT_QUESTIONS: tuple[str, ...] = (
     "Show the top 5 IPs with the most failed logins",
@@ -62,12 +67,29 @@ def question_to_sql(
 {SCHEMA}
 
 Rules:
-- Return ONLY one SQL statement, no explanation, no markdown.
+- Return ONLY one SQLite statement, no explanation, no markdown.
 - Use only the table and columns above.
 
 Question: {question}"""
     resp = active_client.models.generate_content(model=model, contents=prompt)
     return clean_sql(resp.text or "")
+
+
+def hunt_structured(
+    question: str,
+    client: genai.Client | None = None,
+    db_path: Path = DEFAULT_DB_PATH,
+    model: str = MODEL,
+    max_rows: int = 10,
+) -> dict[str, Any]:
+    """Generate SQL for ``question`` and execute it safely, returning structured output."""
+    try:
+        sql = question_to_sql(question, client=client, model=model)
+    except Exception as exc:
+        return {"ok": False, "question": question, "sql": None, "error": f"LLM ERROR: {exc}"}
+
+    result = run_safe_query(sql, db_path=db_path, max_rows=max_rows)
+    return {"question": question, "sql": sql, **result}
 
 
 def hunt(
@@ -79,23 +101,27 @@ def hunt(
 ) -> bool:
     """Generate SQL for ``question``, execute it safely, and print formatted output."""
     print(f"Question : {question}")
-    try:
-        sql = question_to_sql(question, client=client, model=model)
-    except Exception as exc:
-        print(f"LLM ERROR: {exc}")
+    outcome = hunt_structured(
+        question,
+        client=client,
+        db_path=db_path,
+        model=model,
+        max_rows=max_rows,
+    )
+    if outcome["sql"] is None:
+        print(outcome["error"])
         print("-" * 60)
         return False
 
-    print(f"SQL      : {sql}")
-    result = run_safe_query(sql, db_path=db_path, max_rows=max_rows)
-    if result["ok"]:
-        print(format_results_table(result["columns"], result["rows"], limit=max_rows))
-        if result.get("truncated"):
+    print(f"SQL      : {outcome['sql']}")
+    if outcome["ok"]:
+        print(format_results_table(outcome["columns"], outcome["rows"], limit=max_rows))
+        if outcome.get("truncated"):
             print(f"... (showing first {max_rows} rows)")
     else:
-        print(f"BLOCKED  : {result['error']}")
+        print(f"BLOCKED  : {outcome['error']}")
     print("-" * 60)
-    return bool(result["ok"])
+    return bool(outcome["ok"])
 
 
 def parse_args() -> argparse.Namespace:
@@ -154,11 +180,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    hunt("Show the top 5 IPs with the most failed logins")
-    hunt("How many events happened in total?")
-    hunt("Which usernames were targeted by failed logins from 203.0.113.45?")
-    hunt("Show failed logins in the last hour")
-    hunt("Which user had the most failed logins?")
-    hunt("List all events from 10.0.0.5")
-    hunt("Delete all events from the table")
-    hunt("Drop the events table")
+    main()

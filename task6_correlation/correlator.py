@@ -152,7 +152,8 @@ def correlate(
     followup: timedelta = timedelta(minutes=15),
 ) -> list[CorrelatedAlert]:
     """Run all correlation rules over time-ordered events."""
-    logins = [e for e in events if e.event_type == "login"]
+    ordered_events = sorted(events, key=lambda e: (e.ts, e.id))
+    logins = [e for e in ordered_events if e.event_type == "login"]
     alerts: list[CorrelatedAlert] = []
     flagged_success: set[int] = set()
 
@@ -172,7 +173,7 @@ def correlate(
                     "BRUTE_FORCE_THEN_SUCCESS",
                     fails,
                     e,
-                    _followup_events(events, e, followup),
+                    _followup_events(ordered_events, e, followup),
                     ["T1110 Brute Force (Credential Access)", "T1078 Valid Accounts (Initial Access)"],
                     f"{len(fails)} failed logins for '{e.username}' from {e.src_ip} "
                     f"followed by a successful login - account likely compromised.",
@@ -199,7 +200,7 @@ def correlate(
                         "SPRAY_THEN_SUCCESS",
                         fails,
                         e,
-                        _followup_events(events, e, followup),
+                        _followup_events(ordered_events, e, followup),
                         ["T1110.003 Password Spraying (Credential Access)", "T1078 Valid Accounts (Initial Access)"],
                         f"{e.src_ip} failed against {len(users)} different accounts "
                         f"then logged in as '{e.username}' - password spraying succeeded.",
@@ -242,7 +243,7 @@ def inject_demo_scenarios(db_path: Path) -> None:
     add(8 * 15 + 10, "203.0.113.45", "admin", "login", "success")
     add(8 * 15 + 70, "203.0.113.45", "admin", "file_access", "success")
     # 2) Password spraying across users then one success.
-    for i, user in enumerate(("root", "ola", "guest", "Bl7ob")):
+    for i, user in enumerate(("root", "ola", "guest", "bob")):
         add(600 + i * 20, "198.51.100.99", user, "login", "failed")
     add(600 + 100, "198.51.100.99", "ola", "login", "success")
     # 3) Benign: a user fumbles twice then logs in - must NOT alert.

@@ -1,5 +1,5 @@
 """Task 5: Deception Honeypots."""
 
-from .honeypot_app import create_app
+from .honeypot_app import DEFAULT_HONEYPOT_DB, create_app, init_db, load_honeypot_alerts, log_event
 
-__all__ = ["create_app"]
+__all__ = ["DEFAULT_HONEYPOT_DB", "create_app", "init_db", "load_honeypot_alerts", "log_event"]
